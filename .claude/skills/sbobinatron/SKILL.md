@@ -1,5 +1,5 @@
 ---
-name: whisperx-to-sbobina
+name: sbobinatron
 description: Use when turning a WhisperX/Whisper automatic transcript (recording-N.txt + recording-N.json) of a recorded lecture into study material or an Italian "sbobina"; when cleaning ASR errors, garbled medical/technical terms, or overlapping-speaker noise out of a lecture transcript; when a student needs a study-ready writeup from a recording.
 ---
 
@@ -46,6 +46,14 @@ merge, **already-corrected** files. Support these modes:
 Name a merged sbobina for the whole lecture (e.g. `recording-5-6-sbobina.md` or a
 topic name), not for a single part.
 
+## Output location
+Write **every derived file** (uncertain-spans list, ricostruzione, verifica,
+ricostruzione-corretto, sbobina) into an `output/` subdirectory **inside the
+transcript folder** (e.g. `sbobine/output/`) — never loose alongside the WhisperX
+audio/transcript files, which stay untouched. Create it if it does not exist
+(`mkdir -p sbobine/output`). All paths below like `recording-N-ricostruzione.txt`
+mean `sbobine/output/recording-N-ricostruzione.txt`.
+
 ## Pipeline — do the steps in order, never skip the gate
 
 0. **(Optional) Obtain the transcript.** If the user points to an **audio file**
@@ -68,11 +76,13 @@ topic name), not for a single part.
      verifiable against the raw file.
    - Read BOTH files: the `.txt` for content, the `.json` for confidence. Per-word
      `score` (and per-segment `avg_logprob`, when the file has it) tell you WHERE
-     Whisper was guessing. Run `uv run flag-uncertain.py recording-N.json` (the
-     script lives in this skill's directory) to rank the shakiest spans, then
-     concentrate interpretation there. `[seg N]` in its output is line N of the
-     `.txt` (the txt is one segment per line), so flagged segments map straight
-     onto reconstruction lines.
+     Whisper was guessing. Run `uv run flag-uncertain.py sbobine/recording-N.json -o
+     sbobine/output/recording-N-uncertain.txt` (the script lives in this skill's
+     directory, the input json in the transcript folder) to rank the shakiest spans
+     and save them to a txt file under `output/`, then concentrate interpretation
+     there. (Omit `-o` to print to stdout instead.) `[seg N]` in
+     its output is line N of the `.txt` (the txt is one segment per line), so
+     flagged segments map straight onto reconstruction lines.
    - Fix obviously mistranscribed terms from context + domain knowledge (drug names,
      eponyms, scores, study names).
    - Flag uncertain reconstructions with `[?]`. Mark noise / other-speaker fragments
@@ -141,8 +151,12 @@ topic name), not for a single part.
 - Optional: also render as an HTML Artifact for a polished, shareable version.
 
 ## Deliverables & naming
-| File | Content | Format |
+All derived files live in the `output/` subdirectory of the transcript folder (e.g.
+`sbobine/output/`); the WhisperX audio/transcript files stay in the folder itself.
+
+| File (under `sbobine/output/`) | Content | Format |
 |---|---|---|
+| `recording-N-uncertain.txt` | Ranked shakiest transcript spans (from `flag-uncertain.py -o`) | txt |
 | `recording-N-ricostruzione.txt` | Faithful, line-aligned reconstruction | txt |
 | `recording-N-verifica.md` | Two-axis (T/G) fact-check report | md |
 | `recording-N-ricostruzione-corretto.txt` | Reconstruction with verified corrections applied inline; the basis for the sbobina | txt |

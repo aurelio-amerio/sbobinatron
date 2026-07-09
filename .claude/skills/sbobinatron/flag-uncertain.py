@@ -19,6 +19,7 @@ Usage (stdlib-only; runs through uv, no system python needed):
     uv run flag-uncertain.py recording-5.json                 # 30 shakiest segments
     uv run flag-uncertain.py recording-5.json --top 50
     uv run flag-uncertain.py recording-5.json --words 8       # worst 8 words each
+    uv run flag-uncertain.py recording-5.json -o findings.txt # save findings to a txt file
 
 Output (per segment, worst first):
     [seg  115] avg_logprob=-1.31  worst words: 'canna'(0.02) 'filiforme'(0.05) ...
@@ -45,6 +46,8 @@ def main():
                     help="how many low-scoring words to surface per segment (default 6)")
     ap.add_argument("--full-text", action="store_true",
                     help="print the whole segment text, not a truncated preview")
+    ap.add_argument("-o", "--output",
+                    help="write the findings to this txt file instead of stdout")
     args = ap.parse_args()
 
     with open(args.json_path, encoding="utf-8") as f:
@@ -68,6 +71,7 @@ def main():
 
         segments.sort(key=lambda s: worst_word_score(s[1]))
 
+    lines = []
     for idx, seg in segments[:args.top]:
         logprob = seg.get("avg_logprob")
         lp = f"{logprob:.2f}" if isinstance(logprob, (int, float)) else "n/a"
@@ -82,13 +86,21 @@ def main():
         if not args.full_text and len(text) > 110:
             text = text[:107] + "..."
 
-        print(f"[seg {idx:>4}] avg_logprob={lp}  worst words: {worst}")
-        print(f"    {text}")
+        lines.append(f"[seg {idx:>4}] avg_logprob={lp}  worst words: {worst}")
+        lines.append(f"    {text}")
 
     total = len(segments)
     shown = min(args.top, total)
-    print(f"\nShowing the {shown} shakiest of {total} segments "
-          f"(ranked by {rank_key}). Raise --top to see more.")
+    lines.append(f"\nShowing the {shown} shakiest of {total} segments "
+                 f"(ranked by {rank_key}). Raise --top to see more.")
+
+    report = "\n".join(lines) + "\n"
+    if args.output:
+        with open(args.output, "w", encoding="utf-8") as f:
+            f.write(report)
+        print(f"Wrote {shown} shakiest segments to {args.output}")
+    else:
+        sys.stdout.write(report)
 
 
 if __name__ == "__main__":
