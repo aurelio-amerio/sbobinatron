@@ -33,23 +33,24 @@ A lecture may span **multiple recordings** (e.g. a mid-lecture break splits it i
 recording-5 and recording-6). Input may also be **audio** (see step 0) or, for a
 merge, **already-corrected** files. Support these modes:
 
-- **Single recording** (default): run steps 0–8 on the one file → one sbobina.
+- **Single recording** (default): run steps 0–9 on the one file → one sbobina (+ docx).
 - **Multi-recording, single sbobina**: user points to several files. Run steps 0–7
   **independently for each** (each gets its own `-ricostruzione`, `-verifica`,
   `-ricostruzione-corretto`). Then run step 8 **once over all the corrected files**,
-  merged in lecture order into ONE sbobina covering the whole lecture.
+  merged in lecture order into ONE sbobina covering the whole lecture, and step 9 to
+  export it.
 - **Stop at corretto** (user asks not to write the sbobina yet): run steps 0–7 only,
   then stop. Use when processing files one at a time to merge later.
 - **Merge-only**: user points to existing `-ricostruzione-corretto.txt` files → run
-  **step 8 only**, merging them into one sbobina.
+  **steps 8–9 only**, merging them into one sbobina and exporting it.
 
 Name a merged sbobina for the whole lecture (e.g. `recording-5-6-sbobina.md` or a
 topic name), not for a single part.
 
 ## Output location
 Write **every derived file** (uncertain-spans list, ricostruzione, verifica,
-ricostruzione-corretto, sbobina) into an `output/` subdirectory **inside the
-transcript folder** (e.g. `sbobine/output/`) — never loose alongside the WhisperX
+ricostruzione-corretto, sbobina, sbobina `.docx`) into an `output/` subdirectory
+**inside the transcript folder** (e.g. `sbobine/output/`) — never loose alongside the WhisperX
 audio/transcript files, which stay untouched. Create it if it does not exist
 (`mkdir -p sbobine/output`). All paths below like `recording-N-ricostruzione.txt`
 mean `sbobine/output/recording-N-ricostruzione.txt`.
@@ -139,6 +140,19 @@ mean `sbobine/output/recording-N-ricostruzione.txt`.
    (step 4); the main deliverable needs the stronger model. In the Agent tool, set
    `model` to match the orchestrator (`opus`/`fable`) rather than leaving the default.
 
+9. **Export the deliverable to `.docx`** → `…-sbobina.docx`. The sbobina's final,
+   user-facing form is a Word document. Convert the finished `…-sbobina.md` with pandoc,
+   pinned in `pyproject.toml` as `pypandoc-binary` (it bundles the pandoc binary — no
+   system install needed), run through uv from the repo root:
+   ```
+   uv run python -c "import pypandoc; pypandoc.convert_file('sbobine/output/recording-N-sbobina.md', 'docx', outputfile='sbobine/output/recording-N-sbobina.docx', extra_args=['--standalone','--toc','--toc-depth=2','-f','gfm'])"
+   ```
+   `-f gfm` preserves the markdown tables; `--toc` adds a navigable Word table of
+   contents. Name the `.docx` to match its sbobina (e.g. `recording-5-6-sbobina.docx`
+   for a merged lecture). This is the **final step** — every run that produces a sbobina
+   ends by producing its `.docx`. (If the harness sandbox blocks the uv cache/network,
+   re-run this one command outside the sandbox.)
+
 ## Sbobina structure (the deliverable)
 - **Indice (TOC).**
 - **TL;DR / "Da sapere assolutamente"** — the must-know points.
@@ -161,6 +175,7 @@ All derived files live in the `output/` subdirectory of the transcript folder (e
 | `recording-N-verifica.md` | Two-axis (T/G) fact-check report | md |
 | `recording-N-ricostruzione-corretto.txt` | Reconstruction with verified corrections applied inline; the basis for the sbobina | txt |
 | `recording-N-sbobina.md` | Study-ready sbobina (MAIN deliverable) | md |
+| `recording-N-sbobina.docx` | Same sbobina exported to Word (final deliverable, step 9) | docx |
 
 All artifact **content is in Italian**; conversation with the user and internal
 reasoning stay in whatever language the session is using.
@@ -173,3 +188,4 @@ reasoning stay in whatever language the session is using.
 - Collapsing T and G into one score → you lose "he said it but it's wrong" vs "right value, unsure he said it".
 - Ignoring the json → `score`/`avg_logprob` are what make `[?]` principled instead of guesswork.
 - Treating noise as content → counting readouts and other-speaker interjections must be excluded, not reconstructed.
+- Stopping at the `.md` → the user-facing deliverable is the `.docx`; step 9 (pandoc export) is the last step, not an optional extra.
