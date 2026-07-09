@@ -1,20 +1,24 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.9"
+# ///
 """Rank the shakiest segments of a WhisperX JSON so reconstruction can focus there.
 
-WhisperX stores a per-segment `avg_logprob` (transcription confidence: the more
-negative, the less sure the model was) and a per-word alignment `score` (0-1).
-This ranks segments worst-first by `avg_logprob` and, for each, surfaces the
-lowest-scoring words -- exactly the tokens that deserve a `[?]` and a second
-listen in the faithful reconstruction.
+WhisperX stores a per-word alignment `score` (0-1) and, depending on version and
+options, a per-segment `avg_logprob` (transcription confidence: the more negative,
+the less sure the model was; the alignment step drops it in some versions). This
+ranks segments worst-first by `avg_logprob` when the file has it, otherwise by
+each segment's worst word score, and surfaces the lowest-scoring words -- exactly
+the tokens that deserve a `[?]` and a second listen in the faithful reconstruction.
 
 Ranking (not thresholding) is deliberate: alignment scores run low even for
 correct words, and absolute scales differ between recordings, so a fixed cutoff
 either floods or misses. "Show me the worst N" is robust across files.
 
-Usage:
-    python flag-uncertain.py recording-5.json                 # 30 shakiest segments
-    python flag-uncertain.py recording-5.json --top 50
-    python flag-uncertain.py recording-5.json --words 8       # worst 8 words each
+Usage (stdlib-only; runs through uv, no system python needed):
+    uv run flag-uncertain.py recording-5.json                 # 30 shakiest segments
+    uv run flag-uncertain.py recording-5.json --top 50
+    uv run flag-uncertain.py recording-5.json --words 8       # worst 8 words each
 
 Output (per segment, worst first):
     [seg  115] avg_logprob=-1.31  worst words: 'canna'(0.02) 'filiforme'(0.05) ...
@@ -47,8 +51,22 @@ def main():
         data = json.load(f)
 
     segments = list(enumerate(data.get("segments", []), 1))
-    # Worst transcription confidence first; segments without a score sink to the end.
-    segments.sort(key=lambda s: s[1].get("avg_logprob", 0.0))
+
+    # Worst transcription confidence first. Rank by avg_logprob when the file has
+    # it; aligned-only WhisperX output omits it, so fall back to each segment's
+    # worst word score (never mix the two scales within one file).
+    if any(isinstance(s.get("avg_logprob"), (int, float)) for _, s in segments):
+        rank_key = "avg_logprob"
+        segments.sort(key=lambda s: s[1].get("avg_logprob", 0.0))
+    else:
+        rank_key = "worst word score; file has no avg_logprob"
+
+        def worst_word_score(seg):
+            scores = [w["score"] for w in seg.get("words", [])
+                      if isinstance(w.get("score"), (int, float))]
+            return min(scores) if scores else 1.0
+
+        segments.sort(key=lambda s: worst_word_score(s[1]))
 
     for idx, seg in segments[:args.top]:
         logprob = seg.get("avg_logprob")
@@ -70,7 +88,7 @@ def main():
     total = len(segments)
     shown = min(args.top, total)
     print(f"\nShowing the {shown} shakiest of {total} segments "
-          f"(ranked by avg_logprob). Raise --top to see more.")
+          f"(ranked by {rank_key}). Raise --top to see more.")
 
 
 if __name__ == "__main__":

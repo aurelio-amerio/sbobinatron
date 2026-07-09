@@ -51,9 +51,10 @@ topic name), not for a single part.
 0. **(Optional) Obtain the transcript.** If the user points to an **audio file**
    (`.m4a`/`.mp3`/`.wav`/…) instead of the expected `recording-N.txt` + `.json`, first
    check that file's directory for those WhisperX outputs. If present, use them. If
-   absent, generate them with WhisperX (requires it installed):
+   absent, generate them with WhisperX — the repo's `pyproject.toml` pins it, so run
+   through uv from the repo root:
    ```
-   whisperx --model large-v3 --language it /path/to/recording-N.m4a
+   uv run whisperx --model large-v3 --language it /path/to/recording-N.m4a
    ```
    Adjust `--language` to the lecture's language. This produces the txt/json (+srt/vtt/
    tsv) the pipeline needs. Then continue from step 1.
@@ -66,9 +67,12 @@ topic name), not for a single part.
    - Work segment-by-segment, keeping the original line numbering so it stays
      verifiable against the raw file.
    - Read BOTH files: the `.txt` for content, the `.json` for confidence. Per-word
-     `score` and per-segment `avg_logprob` tell you WHERE Whisper was guessing.
-     Run `flag-uncertain.py recording-N.json` to list low-confidence spans, then
-     concentrate interpretation there.
+     `score` (and per-segment `avg_logprob`, when the file has it) tell you WHERE
+     Whisper was guessing. Run `uv run flag-uncertain.py recording-N.json` (the
+     script lives in this skill's directory) to rank the shakiest spans, then
+     concentrate interpretation there. `[seg N]` in its output is line N of the
+     `.txt` (the txt is one segment per line), so flagged segments map straight
+     onto reconstruction lines.
    - Fix obviously mistranscribed terms from context + domain knowledge (drug names,
      eponyms, scores, study names).
    - Flag uncertain reconstructions with `[?]`. Mark noise / other-speaker fragments
@@ -99,7 +103,7 @@ topic name), not for a single part.
    *prof-said / web-says / local-standard* is the signal to investigate.
 
 6. **Fact-check report** → `recording-N-verifica.md` (Italian). Score every item on
-   the **two axes**, in fasce del 10%:
+   the **two axes**, as percentages in 10% bands (fasce del 10%):
    - **T** — transcription confidence (did the prof say this?).
    - **G** — factual/guideline concordance for the local context (is it the right value?).
    Give the correct value where they diverge; end with a short "correzioni da applicare"
@@ -144,7 +148,8 @@ topic name), not for a single part.
 | `recording-N-ricostruzione-corretto.txt` | Reconstruction with verified corrections applied inline; the basis for the sbobina | txt |
 | `recording-N-sbobina.md` | Study-ready sbobina (MAIN deliverable) | md |
 
-All artifact **content is in Italian**. Keep this skill and internal reasoning in the working language.
+All artifact **content is in Italian**; conversation with the user and internal
+reasoning stay in whatever language the session is using.
 
 ## Common mistakes
 - Writing the sbobina before verifying facts → ASR errors propagate into study material. **Respect the gate.**
